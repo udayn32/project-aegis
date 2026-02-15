@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+venv/
+.env
+
+# DuckDB runtime data
+backend/data/aegis.duckdb
+backend/data/aegis.duckdb.wal
+
+# Uploaded files (user data)
+backend/data/uploads/*
+!backend/data/uploads/.gitkeep
+
+# Ed25519 keys (secrets)
+*.pem
+*.key
+
+# Node / Next.js
+node_modules/
+frontend/.next/
+frontend/out/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini

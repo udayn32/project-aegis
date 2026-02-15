@@ -1,0 +1,150 @@
+title: Suspicious PowerShell Execution
+id: aegis-001
+status: experimental
+description: Detects suspicious PowerShell command execution with common attack indicators
+author: Project Aegis
+date: 2024/01/15
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        process_name|endswith:
+            - '\powershell.exe'
+            - '\pwsh.exe'
+        process_cmd|contains:
+            - 'Invoke-Expression'
+            - 'IEX'
+            - 'DownloadString'
+            - 'Net.WebClient'
+            - 'FromBase64String'
+            - 'EncodedCommand'
+            - '-enc '
+            - '-e '
+            - 'bypass'
+            - 'hidden'
+            - 'noprofile'
+    condition: selection
+level: high
+tags:
+    - attack.execution
+    - attack.t1059.001
+---
+title: Brute Force Login Attempt
+id: aegis-002
+status: experimental
+description: Detects multiple failed login attempts from the same source IP
+author: Project Aegis
+date: 2024/01/15
+logsource:
+    category: authentication
+    product: windows
+detection:
+    selection:
+        event_class: authentication
+        auth_result: failure
+    condition: selection
+level: medium
+tags:
+    - attack.credential_access
+    - attack.t1110
+---
+title: New Service Installation
+id: aegis-003
+status: stable
+description: Detects new service installation which could indicate persistence
+author: Project Aegis
+date: 2024/01/15
+logsource:
+    category: system
+    product: windows
+detection:
+    selection:
+        event_class: service_activity
+    condition: selection
+level: high
+tags:
+    - attack.persistence
+    - attack.t1543
+---
+title: Suspicious Scheduled Task Creation
+id: aegis-004
+status: experimental
+description: Detects creation of scheduled tasks often used for persistence
+author: Project Aegis
+date: 2024/01/15
+logsource:
+    category: system
+    product: windows
+detection:
+    selection:
+        event_class: scheduled_job_activity
+    filter:
+        user_name|endswith: '$'
+    condition: selection and not filter
+level: high
+tags:
+    - attack.persistence
+    - attack.t1053
+---
+title: Certutil Download
+id: aegis-005
+status: stable
+description: Detects use of certutil.exe to download files - a common Living off the Land technique
+author: Project Aegis
+date: 2024/01/15
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        process_cmd|contains|all:
+            - 'certutil'
+            - '-urlcache'
+    condition: selection
+level: critical
+tags:
+    - attack.command_and_control
+    - attack.t1105
+---
+title: USB Device Connection
+id: aegis-006
+status: experimental
+description: Detects USB storage device connections - critical for air-gapped network monitoring
+author: Project Aegis
+date: 2024/01/15
+logsource:
+    category: system
+    product: windows
+detection:
+    selection:
+        event_class: file_activity
+        file_action|contains:
+            - 'removable'
+            - 'usbstor'
+    condition: selection
+level: high
+tags:
+    - attack.initial_access
+    - attack.t1091
+---
+title: Lateral Movement via WMI
+id: aegis-007
+status: experimental
+description: Detects WMI-based lateral movement attempts
+author: Project Aegis
+date: 2024/01/15
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        process_cmd|contains:
+            - 'wmic'
+            - 'process call create'
+            - 'Win32_Process'
+    condition: selection
+level: high
+tags:
+    - attack.lateral_movement
+    - attack.t1047

@@ -1,0 +1,1 @@
+from app.updater.secure_update import SecureUpdateProtocol
