@@ -36,3 +36,6 @@ frontend/out/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Temporary Office lock files
+~$*.docx

@@ -3,11 +3,12 @@ Project Aegis - Main FastAPI Application
 Portable Log Analysis Tool for Isolated Networks
 """
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import config
 from app.api import ingest, search, alerts, dashboard, integrity
+from app.api.auth import router as auth_router, get_current_user
 
 
 def create_app() -> FastAPI:
@@ -34,12 +35,16 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
-    # Register routers
-    app.include_router(ingest.router)
-    app.include_router(search.router)
-    app.include_router(alerts.router)
-    app.include_router(dashboard.router)
-    app.include_router(integrity.router)
+    # Register unprotected Authentication router
+    app.include_router(auth_router)
+
+    # Register protected application routers
+    protected = [Depends(get_current_user)]
+    app.include_router(ingest.router, dependencies=protected)
+    app.include_router(search.router, dependencies=protected)
+    app.include_router(alerts.router, dependencies=protected)
+    app.include_router(dashboard.router, dependencies=protected)
+    app.include_router(integrity.router, dependencies=protected)
 
     @app.get("/")
     async def root():

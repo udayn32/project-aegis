@@ -8,8 +8,7 @@ import time
 from pathlib import Path
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, UploadFile, File, Form, HTTPException
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Query
 
 from app.config import config, UPLOAD_DIR
 from app.models.database import db
@@ -123,11 +122,11 @@ async def upload_and_ingest(
 
 
 @router.get("/history")
-async def get_ingestion_history():
+async def get_ingestion_history(limit: int = Query(25, ge=1, le=200)):
     """Get history of all ingested log files."""
     rows = db.fetch_all("""
-        SELECT * FROM ingestion_log ORDER BY start_time DESC
-    """)
+        SELECT * FROM ingestion_log ORDER BY start_time DESC LIMIT ?
+    """, [limit])
     return {"ingestions": rows}
 
 
@@ -143,6 +142,38 @@ async def get_ingestion_stats():
         FROM ingestion_log
     """)
     return row or {}
+
+
+@router.get("/summary")
+async def get_ingestion_summary():
+    """Get a compact summary for the ingestion dashboard."""
+    totals = db.fetch_one("""
+        SELECT
+            COUNT(*) as total_ingestions,
+            COALESCE(SUM(event_count), 0) as total_events,
+            COALESCE(SUM(file_size_bytes), 0) as total_bytes,
+            COALESCE(AVG(events_per_sec), 0) as avg_eps
+        FROM ingestion_log
+    """) or {}
+
+    latest = db.fetch_one("""
+        SELECT file_name, start_time, end_time, status, merkle_root
+        FROM ingestion_log
+        ORDER BY start_time DESC
+        LIMIT 1
+    """) or {}
+
+    return {
+        "total_ingestions": totals.get("total_ingestions", 0),
+        "total_events": totals.get("total_events", 0),
+        "total_bytes": totals.get("total_bytes", 0),
+        "avg_eps": round(totals.get("avg_eps", 0) or 0, 1),
+        "latest_file_name": latest.get("file_name"),
+        "latest_start_time": latest.get("start_time"),
+        "latest_end_time": latest.get("end_time"),
+        "latest_status": latest.get("status"),
+        "latest_merkle_root": latest.get("merkle_root"),
+    }
 
 
 def _insert_batch(conn, events: list):

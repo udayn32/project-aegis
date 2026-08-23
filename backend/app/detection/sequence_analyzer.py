@@ -16,41 +16,34 @@ class SequenceAnalyzer:
     Detects rare/never-before-seen event sequences that indicate attack chains.
     """
 
-    # Known malicious sequences (Event ID patterns)
     KNOWN_MALICIOUS_SEQUENCES = {
-        # Logon → Scheduled Task Creation (persistence after access)
         ("4624", "4698"): {
-            "name": "Logon → Scheduled Task",
+            "name": "Logon -> Scheduled Task",
             "mitre": "T1053 - Scheduled Task/Job",
             "severity": "high",
         },
-        # Logon → Service Installation (persistence via service)
         ("4624", "7045"): {
-            "name": "Logon → Service Install",
+            "name": "Logon -> Service Install",
             "mitre": "T1543 - Create or Modify System Process",
             "severity": "critical",
         },
-        # Logon → Privilege Escalation → Process Creation
         ("4624", "4672", "4688"): {
-            "name": "Logon → Privilege Escalation → Process Create",
+            "name": "Logon -> Privilege Escalation -> Process Create",
             "mitre": "T1078 - Valid Accounts",
             "severity": "high",
         },
-        # Failed Login Brute Force → Success
         ("4625", "4625", "4625", "4624"): {
-            "name": "Brute Force → Successful Logon",
+            "name": "Brute Force -> Successful Logon",
             "mitre": "T1110 - Brute Force",
             "severity": "critical",
         },
-        # Account Creation → Logon with new account
         ("4720", "4624"): {
-            "name": "Account Created → Logon",
+            "name": "Account Created -> Logon",
             "mitre": "T1136 - Create Account",
             "severity": "high",
         },
-        # Process → File Access → Firewall Change
         ("4688", "4663", "2004"): {
-            "name": "Process → File Access → Firewall Modification",
+            "name": "Process -> File Access -> Firewall Modification",
             "mitre": "T1562 - Impair Defenses",
             "severity": "critical",
         },
@@ -63,37 +56,31 @@ class SequenceAnalyzer:
         self.sequence_stats: dict = {}
 
     def analyze(self) -> list[dict]:
-        """Run behavioral sequence analysis and return alerts."""
         self.alerts = []
-
-        # Get ordered events per user
         user_sequences = self._build_user_sequences()
 
         for user, sequences in user_sequences.items():
-            # Check against known malicious patterns
             self._check_known_patterns(user, sequences)
-
-            # Statistical rare-sequence detection
             self._detect_rare_sequences(user, sequences)
 
         self._store_alerts()
         return self.alerts
 
     def _build_user_sequences(self) -> dict[str, list[dict]]:
-        """Build event sequences grouped by user within time windows."""
         conn = db.connect()
-
         result = conn.execute("""
             SELECT event_id, event_time, event_class, user_name,
-                   process_name, process_cmd, src_ip
+                   process_name, process_cmd, src_ip, log_source_file
             FROM events
             WHERE user_name IS NOT NULL
               AND event_time IS NOT NULL
             ORDER BY user_name, event_time
         """).fetchall()
 
-        columns = ["event_id", "event_time", "event_class", "user_name",
-                    "process_name", "process_cmd", "src_ip"]
+        columns = [
+            "event_id", "event_time", "event_class", "user_name",
+            "process_name", "process_cmd", "src_ip", "log_source_file"
+        ]
 
         user_events: dict[str, list[dict]] = defaultdict(list)
         for row in result:
@@ -103,7 +90,6 @@ class SequenceAnalyzer:
         return dict(user_events)
 
     def _check_known_patterns(self, user: str, events: list[dict]):
-        """Check event sequences against known malicious patterns."""
         if len(events) < 2:
             return
 
@@ -114,7 +100,6 @@ class SequenceAnalyzer:
             for i in range(len(event_classes) - pattern_len + 1):
                 window = event_classes[i:i + pattern_len]
 
-                # Check time window
                 time_start = events[i]["event_time"]
                 time_end = events[i + pattern_len - 1]["event_time"]
 
@@ -123,12 +108,11 @@ class SequenceAnalyzer:
                         time_start = datetime.fromisoformat(time_start)
                     if isinstance(time_end, str):
                         time_end = datetime.fromisoformat(time_end)
-
                     if (time_end - time_start) > self.time_window:
                         continue
 
-                # Check pattern match (using event_class instead of raw event IDs)
                 if tuple(window) == pattern:
+                    matched_events = events[i:i + pattern_len]
                     self.alerts.append({
                         "alert_id": str(uuid.uuid4()),
                         "alert_time": datetime.now(timezone.utc).isoformat(),
@@ -137,22 +121,23 @@ class SequenceAnalyzer:
                         "severity": info["severity"],
                         "description": (
                             f"Detected attack sequence for user '{user}': "
-                            f"{' → '.join(pattern)}. "
+                            f"{' -> '.join(pattern)}. "
                             f"MITRE: {info['mitre']}"
                         ),
+                        "event_ids": [str(event["event_id"]) for event in matched_events if event.get("event_id")],
+                        "source_files": sorted({
+                            event["log_source_file"] for event in matched_events if event.get("log_source_file")
+                        }),
                         "mitre_tactic": "Multi-Stage Attack",
                         "mitre_technique": info["mitre"],
                         "risk_score": 85.0 if info["severity"] == "critical" else 70.0,
                     })
 
     def _detect_rare_sequences(self, user: str, events: list[dict]):
-        """Detect statistically rare event sequences using N-Gram analysis."""
         if len(events) < self.n_gram_size:
             return
 
         event_classes = [e["event_class"] for e in events]
-
-        # Build N-gram frequency dictionary
         ngrams = []
         for i in range(len(event_classes) - self.n_gram_size + 1):
             ngram = tuple(event_classes[i:i + self.n_gram_size])
@@ -164,16 +149,20 @@ class SequenceAnalyzer:
         ngram_counts = Counter(ngrams)
         total_ngrams = len(ngrams)
 
-        # Find sequences that appear only once (rare)
         for ngram, count in ngram_counts.items():
             frequency = count / total_ngrams
-            if count == 1 and total_ngrams > 20:  # Only flag rare in sufficient data
-                # Check if this rare sequence contains high-severity events
+            if count == 1 and total_ngrams > 20:
                 high_sev_classes = {
                     "authentication", "process_activity",
                     "account_change", "service_activity"
                 }
                 if any(ec in high_sev_classes for ec in ngram):
+                    matched_events = events[:]
+                    for i in range(len(event_classes) - self.n_gram_size + 1):
+                        if tuple(event_classes[i:i + self.n_gram_size]) == ngram:
+                            matched_events = events[i:i + self.n_gram_size]
+                            break
+
                     self.alerts.append({
                         "alert_id": str(uuid.uuid4()),
                         "alert_time": datetime.now(timezone.utc).isoformat(),
@@ -182,15 +171,18 @@ class SequenceAnalyzer:
                         "severity": "medium",
                         "description": (
                             f"Rare {self.n_gram_size}-gram sequence detected for "
-                            f"user '{user}': {' → '.join(ngram)}. "
+                            f"user '{user}': {' -> '.join(ngram)}. "
                             f"Frequency: {frequency:.4f} ({count}/{total_ngrams})"
                         ),
+                        "event_ids": [str(event["event_id"]) for event in matched_events if event.get("event_id")],
+                        "source_files": sorted({
+                            event["log_source_file"] for event in matched_events if event.get("log_source_file")
+                        }),
                         "mitre_tactic": "Lateral Movement",
                         "mitre_technique": "",
                         "risk_score": 55.0,
                     })
 
-        # Store stats
         self.sequence_stats[user] = {
             "total_events": len(events),
             "unique_ngrams": len(ngram_counts),
@@ -198,18 +190,20 @@ class SequenceAnalyzer:
         }
 
     def _store_alerts(self):
-        """Persist sequence alerts to the database."""
         conn = db.connect()
         for alert in self.alerts:
             try:
                 conn.execute("""
                     INSERT INTO alerts (alert_id, alert_time, rule_name, rule_source,
-                                      severity, description, mitre_tactic, mitre_technique, risk_score)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                      severity, description, event_ids, source_files,
+                                      mitre_tactic, mitre_technique, risk_score)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, [
                     alert["alert_id"], alert["alert_time"],
                     alert["rule_name"], alert["rule_source"],
                     alert["severity"], alert["description"],
+                    alert.get("event_ids", []),
+                    alert.get("source_files", []),
                     alert.get("mitre_tactic", ""),
                     alert.get("mitre_technique", ""),
                     alert["risk_score"],

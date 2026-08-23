@@ -27,6 +27,13 @@ class AnomalyDetector:
         self.entropy_threshold = config.entropy_threshold     # default 5.2
         self.alerts: list[dict] = []
 
+    @staticmethod
+    def _files_for_query(query: str, params=None) -> list[str]:
+        rows = db.fetch_all(query, params)
+        return sorted({
+            row["log_source_file"] for row in rows if row.get("log_source_file")
+        })
+
     def run_all_detections(self) -> list[dict]:
         """Run all anomaly detection methods and return alerts."""
         self.alerts = []
@@ -108,6 +115,15 @@ class AnomalyDetector:
                             f"at {window_start}. Count={count}, Mean={mean:.1f}, "
                             f"StdDev={std:.1f}, Z-Score={z_score:.2f}"
                         ),
+                        "event_ids": [],
+                        "source_files": self._files_for_query("""
+                            SELECT DISTINCT log_source_file
+                            FROM events
+                            WHERE event_class = ?
+                              AND event_time IS NOT NULL
+                              AND date_trunc('hour', event_time) = ?
+                              AND log_source_file IS NOT NULL
+                        """, [event_class, window_start]),
                         "mitre_tactic": "Collection" if event_class == "file_activity"
                                         else "Initial Access",
                         "mitre_technique": "",
@@ -127,13 +143,13 @@ class AnomalyDetector:
         conn = db.connect()
 
         result = conn.execute("""
-            SELECT event_id, process_cmd, user_name, event_time
+            SELECT event_id, process_cmd, user_name, event_time, log_source_file
             FROM events
             WHERE process_cmd IS NOT NULL
               AND LENGTH(process_cmd) > 20
         """).fetchall()
 
-        for event_id, cmd, user_name, event_time in result:
+        for event_id, cmd, user_name, event_time, log_source_file in result:
             entropy = self._shannon_entropy(cmd)
 
             if entropy > self.entropy_threshold:
@@ -152,6 +168,8 @@ class AnomalyDetector:
                         f"Entropy={entropy:.2f} (threshold={self.entropy_threshold}). "
                         f"User='{user_name}', Command='{cmd[:100]}...'"
                     ),
+                    "event_ids": [str(event_id)] if event_id else [],
+                    "source_files": [log_source_file] if log_source_file else [],
                     "mitre_tactic": "Defense Evasion",
                     "mitre_technique": "T1027 - Obfuscated Files or Information",
                     "risk_score": min(95.0, 60.0 + (entropy - self.entropy_threshold) * 20),
@@ -235,6 +253,13 @@ class AnomalyDetector:
                     f"This may indicate synthetic/manipulated log data or "
                     f"automated bot traffic."
                 ),
+                "event_ids": [],
+                "source_files": self._files_for_query("""
+                    SELECT DISTINCT log_source_file
+                    FROM events
+                    WHERE bytes_in IS NOT NULL AND bytes_in > 0
+                      AND log_source_file IS NOT NULL
+                """),
                 "mitre_tactic": "Defense Evasion",
                 "mitre_technique": "T1070 - Indicator Removal",
                 "risk_score": min(90.0, 40.0 + chi2),
@@ -293,6 +318,16 @@ class AnomalyDetector:
                             f"off-hours (hour={hour}:00, {count} events, "
                             f"{proportion*100:.1f}% of total)."
                         ),
+                        "event_ids": [],
+                        "source_files": self._files_for_query("""
+                            SELECT DISTINCT log_source_file
+                            FROM events
+                            WHERE user_name = ?
+                              AND event_class = 'authentication'
+                              AND auth_result = 'success'
+                              AND EXTRACT(HOUR FROM event_time) = ?
+                              AND log_source_file IS NOT NULL
+                        """, [user, hour]),
                         "mitre_tactic": "Initial Access",
                         "mitre_technique": "T1078 - Valid Accounts",
                         "risk_score": 45.0 + (proportion * 50),
@@ -307,8 +342,9 @@ class AnomalyDetector:
             try:
                 conn.execute("""
                     INSERT INTO alerts (alert_id, alert_time, rule_name, rule_source,
-                                      severity, description, mitre_tactic, mitre_technique, risk_score)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                      severity, description, event_ids, source_files,
+                                      mitre_tactic, mitre_technique, risk_score)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, [
                     alert["alert_id"],
                     alert["alert_time"],
@@ -316,6 +352,8 @@ class AnomalyDetector:
                     alert["rule_source"],
                     alert["severity"],
                     alert["description"],
+                    alert.get("event_ids", []),
+                    alert.get("source_files", []),
                     alert.get("mitre_tactic", ""),
                     alert.get("mitre_technique", ""),
                     alert["risk_score"],

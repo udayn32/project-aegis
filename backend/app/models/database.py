@@ -6,7 +6,10 @@ Embedded columnar OLAP database for high-performance log analysis.
 import duckdb
 from pathlib import Path
 from app.config import config
+import pyotp
+from passlib.context import CryptContext
 
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 class AegisDB:
     """Manages the embedded DuckDB database for log storage and querying."""
@@ -101,6 +104,7 @@ class AegisDB:
                 severity        VARCHAR,
                 description     VARCHAR,
                 event_ids       VARCHAR[],
+                source_files    VARCHAR[],
                 mitre_tactic    VARCHAR,
                 mitre_technique VARCHAR,
                 risk_score      DOUBLE,
@@ -108,6 +112,43 @@ class AegisDB:
                 analyst_notes   VARCHAR DEFAULT ''
             )
         """)
+
+        self._conn.execute("""
+            CREATE TABLE IF NOT EXISTS users (
+                user_id         VARCHAR,
+                username        VARCHAR UNIQUE,
+                password_hash   VARCHAR,
+                mfa_secret      VARCHAR,
+                created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        self._ensure_default_admin()
+
+    def _ensure_default_admin(self):
+        """Creates a default admin user if no users exist."""
+        count = self._conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+        if count == 0:
+            import uuid
+            admin_id = str(uuid.uuid4())
+            admin_hash = pwd_context.hash("admin")
+            # Generate a new TOTP secret string for the admin
+            admin_secret = pyotp.random_base32()
+            
+            self._conn.execute(
+                "INSERT INTO users (user_id, username, password_hash, mfa_secret) VALUES (?, ?, ?, ?)",
+                (admin_id, "admin", admin_hash, admin_secret)
+            )
+            print(f"[*] DEPLOYMENT NOTICE: Created default user 'admin' with password 'admin'.")
+            print(f"[*] DEPLOYMENT NOTICE: Setup MFA on first login.")
+
+        # Backfill newer alert linkage columns for existing databases.
+        existing_alert_columns = {
+            row[1]
+            for row in self._conn.execute("PRAGMA table_info('alerts')").fetchall()
+        }
+        if "source_files" not in existing_alert_columns:
+            self._conn.execute("ALTER TABLE alerts ADD COLUMN source_files VARCHAR[]")
 
         self._conn.execute("""
             CREATE TABLE IF NOT EXISTS ingestion_log (

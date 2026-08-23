@@ -39,8 +39,34 @@ class RedactionEngine:
             },
             {
                 "name": "sid",
-                "pattern": re.compile(r"S-\d-\d+-(\d+-){1,14}\d+"),
+                "pattern": re.compile(r"S-\d-\d+(-\d+){1,14}-\d+"),
                 "replacement": "[SID_REDACTED]",
+            },
+            # --- HIPAA / PHI patterns ---
+            {
+                "name": "ssn",
+                "pattern": re.compile(r"\b\d{3}-\d{2}-\d{4}\b"),
+                "replacement": "[SSN_REDACTED]",
+            },
+            {
+                "name": "mrn",
+                "pattern": re.compile(r"\bMRN[\s#:-]*\d{4,12}\b", re.IGNORECASE),
+                "replacement": "[MRN_REDACTED]",
+            },
+            {
+                "name": "insurance_id",
+                "pattern": re.compile(r"\b[A-Z]{3}\d{9,12}\b"),
+                "replacement": "[INSURANCE_ID_REDACTED]",
+            },
+            {
+                "name": "icd10",
+                "pattern": re.compile(r"\b[A-TV-Z]\d{2}(?:\.\d{1,4})?\b"),
+                "replacement": "[ICD10_REDACTED]",
+            },
+            {
+                "name": "dob",
+                "pattern": re.compile(r"\b(?:DOB|Date of Birth|dob)[\s:]*\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b", re.IGNORECASE),
+                "replacement": "[DOB_REDACTED]",
             },
         ]
 

@@ -203,20 +203,25 @@ class SigmaEngine:
     def run_detection(self) -> list[dict]:
         """Execute all compiled rules against the events database."""
         alerts = []
-        conn = db.connect()
 
         for rule in self.compiled_rules:
             try:
-                result = conn.execute(rule["detection_sql"]).fetchall()
-                if result:
+                matches = db.fetch_all(rule["detection_sql"])
+                if matches:
+                    event_ids = [str(row["event_id"]) for row in matches if row.get("event_id")]
+                    source_files = sorted({
+                        row["log_source_file"] for row in matches if row.get("log_source_file")
+                    })
                     alert = {
                         "alert_id": str(uuid.uuid4()),
                         "alert_time": datetime.now(timezone.utc).isoformat(),
                         "rule_name": rule["title"],
                         "rule_source": "sigma",
                         "severity": rule["severity"],
-                        "description": f"{rule['description']} ({len(result)} matches)",
-                        "event_count": len(result),
+                        "description": f"{rule['description']} ({len(matches)} matches)",
+                        "event_count": len(matches),
+                        "event_ids": event_ids,
+                        "source_files": source_files,
                         "mitre_tactic": rule["mitre_tactic"],
                         "mitre_technique": rule["mitre_technique"],
                         "risk_score": self._severity_to_score(rule["severity"]),
@@ -224,13 +229,14 @@ class SigmaEngine:
                     alerts.append(alert)
 
                     # Store alert in DB
-                    conn.execute("""
+                    db.execute("""
                         INSERT INTO alerts (alert_id, alert_time, rule_name, rule_source,
-                                          severity, description, mitre_tactic, mitre_technique, risk_score)
-                        VALUES (?, CURRENT_TIMESTAMP, ?, ?, ?, ?, ?, ?, ?)
+                                          severity, description, event_ids, source_files,
+                                          mitre_tactic, mitre_technique, risk_score)
+                        VALUES (?, CURRENT_TIMESTAMP, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, [
                         alert["alert_id"], alert["rule_name"], alert["rule_source"],
-                        alert["severity"], alert["description"],
+                        alert["severity"], alert["description"], alert["event_ids"], alert["source_files"],
                         alert["mitre_tactic"], alert["mitre_technique"], alert["risk_score"]
                     ])
             except Exception as e:

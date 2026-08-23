@@ -1,0 +1,266 @@
+\documentclass{beamer}
+\usepackage[utf8]{inputenc}
+\usepackage{graphicx}
+\usepackage{amsmath}
+
+% --- Theme and Appearance ---
+\usetheme{Madrid}
+\usecolortheme{default}
+
+% --- Add Logo to Header ---
+\setbeamertemplate{headline}{\includegraphics[width=\paperwidth,height=1.5cm]{image_f5e4f1.png}}
+
+% --- Title Page Information ---
+\title[Log Analyzer]{A Portable Log Analysis Tool for Isolated and Air-Gapped Networks with Hybrid Threat Detection}
+\author[Naik, LagiShetty, Kumbhar]{
+    \begin{tabular}{ccc}
+        \textbf{Uday Naik} & \textbf{Parth LagiShetty} & \textbf{Ajay Kumbhar} \\
+        Roll No. 25 & Roll No. 20 & Roll No. 19 \\
+    \end{tabular}
+}
+\institute{
+    Xavier Institute of Engineering, Mumbai \\
+    \vspace{0.5cm}
+    \textit{Under the guidance of Prof. Lalita Moharkar}
+}
+\date{}
+
+\begin{document}
+
+% --- Title Frame ---
+\begin{frame}
+    \titlepage
+\end{frame}
+
+% --- Table of Contents ---
+\begin{frame}{Outline}
+    \tableofcontents
+\end{frame}
+
+% --- Section: Introduction ---
+\section{Introduction}
+\begin{frame}{The Problem with Traditional Log Analysis}
+    \begin{itemize}
+        \item \textbf{Cloud Dependency:} Modern SIEM tools (Splunk, Elastic) require internet connectivity and cloud infrastructure.
+        \item \textbf{Air-Gapped Networks:} Critical infrastructure (defense, nuclear, intelligence) operates on isolated networks with no external access.
+        \item \textbf{Fragmented Log Formats:} Organizations deal with Windows EVTX, Syslog, JSON, and other disparate log formats simultaneously.
+        \item \textbf{Forensic Integrity:} Traditional tools lack cryptographic proof that log evidence has not been tampered with.
+    \end{itemize}
+    \vspace{0.5cm}
+    \begin{alertblock}{The Core Issue}
+    Security analysts in air-gapped environments lack portable, offline-capable tools for forensic log analysis, threat detection, and evidence integrity verification.
+    \end{alertblock}
+\end{frame}
+
+\begin{frame}{Introducing Log Analyzer: The Solution}
+    \begin{center}
+        \includegraphics[width=0.45\textwidth]{aegis_architecture.png}
+    \end{center}
+    \vspace{-0.2cm}
+    \small
+    \textbf{Log Analyzer} is a portable, standalone forensic log analysis platform designed for isolated and air-gapped networks. It integrates three key capabilities:
+    \begin{itemize}\setlength{\itemsep}{2pt}
+        \item \textbf{Multi-Format Ingestion:} Parses EVTX, Syslog, and JSON logs into a unified OCSF schema.
+        \item \textbf{Hybrid Detection:} Combines Sigma rules, statistical anomaly detection, and behavioral sequence analysis.
+        \item \textbf{Forensic Integrity:} Merkle trees and hash-chained custody trails ensure tamper-evident evidence handling.
+    \end{itemize}
+\end{frame}
+
+% --- Section: Literature Survey & Research Gap ---
+\section{Detailed Literature Survey}
+\begin{frame}{State of the Art: Key Areas}
+    A review of existing literature reveals key trends and challenges in three main domains:
+    \begin{itemize}
+        \item \textbf{Log Analysis \& SIEM Systems:}
+        \begin{itemize}
+            \item Tools like Splunk, Elastic SIEM, and QRadar are powerful but require cloud connectivity and significant infrastructure.
+            \item Lightweight alternatives lack advanced detection capabilities.
+        \end{itemize}
+        \vspace{0.3cm}
+        \item \textbf{Threat Detection Methodologies:}
+        \begin{itemize}
+            \item Sigma rules provide vendor-agnostic signature detection but are typically tied to specific SIEM platforms.
+            \item Statistical anomaly detection (Z-Score, Entropy) is effective for zero-day threats but generates false positives without proper tuning.
+        \end{itemize}
+        \vspace{0.3cm}
+        \item \textbf{Digital Forensic Integrity:}
+        \begin{itemize}
+            \item Merkle trees are widely used in blockchain for tamper detection but are underutilized in log forensics.
+            \item Chain of custody frameworks exist in legal contexts but lack cryptographic enforcement in digital tools.
+        \end{itemize}
+    \end{itemize}
+\end{frame}
+
+\section{Limitation of Existing Systems / Research Gap}
+\begin{frame}{The Research Gap}
+    While individual tools exist for log parsing, threat detection, and forensic verification, there is no \textbf{unified, portable platform} that combines all three for air-gapped environments.
+    \vspace{0.5cm}
+    \begin{alertblock}{The Gap Log Analyzer Fills}
+    There is a need for a single portable tool that provides:
+    \begin{itemize}
+        \item Multi-format log ingestion with OCSF normalization (no vendor lock-in).
+        \item Hybrid threat detection: signature-based (Sigma) + statistical anomaly + behavioral sequence analysis.
+        \item Cryptographic forensic integrity via Merkle trees and hash-chained chain of custody.
+        \item Offline-first operation with secure update protocols for air-gapped deployments.
+    \end{itemize}
+    Log Analyzer is designed to bridge this gap.
+    \end{alertblock}
+\end{frame}
+
+% --- Section: Problem Statement & Objectives ---
+\section{Problem Statement and Objectives}
+\begin{frame}{Problem Statement}
+    \textbf{SIH 2024 --- Problem Statement 25235 (NTRO)}
+    \vspace{0.5cm}
+
+    Security analysts operating in air-gapped and isolated network environments lack access to cloud-based SIEM tools, leaving them without portable, offline-capable solutions for forensic log analysis, multi-vector threat detection, and tamper-proof evidence handling.
+    \vspace{0.5cm}
+
+    \textbf{Our goal} is to build a self-contained, portable log analysis platform that provides enterprise-grade detection and forensic integrity without requiring any external connectivity.
+\end{frame}
+
+\begin{frame}{Research Objectives}
+    \begin{enumerate}
+        \item \textbf{Build a unified log ingestion pipeline} supporting Windows EVTX, Syslog (RFC 3164/5424), and JSON/JSONL formats with OCSF normalization.
+        \vspace{0.3cm}
+        \item \textbf{Implement a hybrid detection engine} combining Sigma rule transpilation, Z-Score anomaly detection, Shannon Entropy analysis, and N-Gram behavioral sequence mining.
+        \vspace{0.3cm}
+        \item \textbf{Ensure forensic integrity} through SHA-256 Merkle trees for tamper-evident log sealing and hash-chained chain of custody audit trails.
+        \vspace{0.3cm}
+        \item \textbf{Design for air-gapped deployment} with Ed25519-signed secure update packages for offline Sigma rule and IOC updates.
+        \vspace{0.3cm}
+        \item \textbf{Protect PII compliance} through a reversible pseudonymization and redaction engine.
+    \end{enumerate}
+\end{frame}
+
+% --- Section: Applicability ---
+\section{Applicability (Societal \& Environmental)}
+\begin{frame}{Societal Impact}
+    Log Analyzer offers significant benefits to society:
+    \begin{itemize}
+        \item \textbf{National Security:} Enables defense and intelligence organizations to perform forensic analysis on classified networks without exposing data externally.
+        \item \textbf{Critical Infrastructure Protection:} Power grids, nuclear facilities, and financial systems operating on isolated networks gain access to advanced threat detection.
+        \item \textbf{Digital Forensics:} Provides court-admissible, cryptographically sealed evidence chains for cybercrime investigations.
+        \item \textbf{Privacy Compliance:} Built-in PII redaction ensures compliance with data protection regulations (IT Act, GDPR).
+        \item \textbf{Rural \& Resource-Constrained Environments:} Lightweight embedded database (DuckDB) operates efficiently on minimal hardware without cloud dependencies.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Environmental Aspects}
+    \begin{itemize}
+        \item Log Analyzer is designed with a minimal computational footprint, using an \textbf{embedded in-process database} (DuckDB) instead of resource-heavy database servers.
+        \vspace{0.5cm}
+        \item The columnar OLAP architecture of DuckDB enables high-performance analytical queries with significantly \textbf{lower memory and CPU usage} compared to traditional row-based databases.
+        \vspace{0.5cm}
+        \item The system requires \textbf{no cloud infrastructure}, eliminating the energy overhead of data center operations, network transmission, and always-on server maintenance.
+        \vspace{0.5cm}
+        \item The portable, single-machine deployment model aligns with \textbf{green computing principles} by maximizing resource efficiency.
+    \end{itemize}
+\end{frame}
+
+% --- Section: System Architecture ---
+\section{System Architecture}
+\begin{frame}{Architecture Overview}
+    \begin{center}
+        \includegraphics[width=0.92\textwidth]{aegis_architecture.png}
+    \end{center}
+    \vspace{-0.2cm}
+    \footnotesize
+    \textbf{Key Design Choices:}
+    \begin{itemize}\setlength{\itemsep}{1pt}
+        \item DuckDB replaces traditional databases --- no server process, 4GB memory limit, columnar analytics.
+        \item OCSF eliminates vendor lock-in across log formats.
+        \item Sigma rules are transpiled to native DuckDB SQL for high-performance pattern matching.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Detection Pipeline}
+    The hybrid detection engine operates in three stages:
+    \vspace{0.3cm}
+    \begin{enumerate}
+        \item \textbf{Sigma Rule Engine:} Transpiles YAML Sigma rules into DuckDB SQL queries. Supports modifiers: \texttt{contains}, \texttt{startswith}, \texttt{endswith}, \texttt{re}, \texttt{all}.
+        \vspace{0.3cm}
+        \item \textbf{Statistical Anomaly Detection:}
+        \begin{itemize}
+            \item \textit{Z-Score:} Detects volume spikes in hourly event windows ($Z > 3.0$).
+            \item \textit{Shannon Entropy:} Flags obfuscated commands ($H > 5.2$ bits/char).
+            \item \textit{Benford's Law:} Chi-square test on byte counts to detect data manipulation.
+        \end{itemize}
+        \vspace{0.3cm}
+        \item \textbf{Behavioral Sequence Analysis:} N-Gram mining of per-user event sequences to detect known attack chains (e.g., Login $\rightarrow$ Scheduled Task $\rightarrow$ Service Install).
+    \end{enumerate}
+\end{frame}
+
+% --- Section: Project Timeline ---
+\section{Project Timeline}
+\begin{frame}{Project Timeline --- Gantt Chart}
+    \begin{center}
+        \includegraphics[width=\textwidth]{gantt_chart.png}
+    \end{center}
+    \vspace{-0.2cm}
+    \footnotesize
+    \begin{itemize}\setlength{\itemsep}{1pt}
+        \item \textbf{$\blacklozenge$ Milestones:} Presentation-I (23 Feb) and Presentation-II (30 Mar).
+        \item Total project duration: 12 Jan -- 30 Mar 2025 (11 weeks).
+    \end{itemize}
+\end{frame}
+
+% --- Section: Requirements ---
+\section{Hardware and Software Requirements}
+\begin{frame}{Software Stack}
+    Log Analyzer is built on a modern, multi-layered technology stack:
+    \begin{itemize}
+        \item \textbf{Frontend:} Next.js 14, React 18, TypeScript, Tailwind CSS, Recharts
+        \item \textbf{Backend:} Python 3.10+, FastAPI, Uvicorn
+        \item \textbf{Database:} DuckDB (embedded columnar OLAP)
+        \item \textbf{Detection:} Sigma YAML rules, NumPy, SciPy
+        \item \textbf{Integrity:} SHA-256 Merkle Trees, Ed25519 (cryptography library)
+        \item \textbf{Log Parsing:} python-evtx, custom Syslog/JSON parsers
+        \item \textbf{Privacy:} Regex-based PII detection, reversible pseudonymization
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Hardware Requirements}
+    \begin{itemize}
+        \item \textbf{Minimum (Portable Deployment):}
+        \begin{itemize}
+            \item 4 GB RAM (DuckDB configured for 4 GB memory limit)
+            \item 2-core CPU (x86\_64 or ARM64)
+            \item 10 GB free disk space
+            \item No internet connectivity required
+        \end{itemize}
+        \vspace{0.5cm}
+        \item \textbf{Recommended (Analysis Workstation):}
+        \begin{itemize}
+            \item 8+ GB RAM
+            \item 4-core CPU
+            \item SSD storage for faster DuckDB I/O
+            \item Modern web browser (Chrome, Firefox, Edge)
+        \end{itemize}
+        \vspace{0.5cm}
+        \item \textbf{Note:} No GPU required. No database server. No cloud services. Entire system runs as two local processes (backend + frontend).
+    \end{itemize}
+\end{frame}
+
+% --- Section: References ---
+\section{References}
+\begin{frame}{Key References}
+    \begin{thebibliography}{99}
+        \bibitem{OCSF2023}
+        OCSF Consortium, ``Open Cybersecurity Schema Framework (OCSF),'' 2023. [Online]. Available: \url{https://schema.ocsf.io}
+
+        \bibitem{SigmaHQ2023}
+        SigmaHQ, ``Sigma: Generic signature format for SIEM systems,'' 2023. [Online]. Available: \url{https://github.com/SigmaHQ/sigma}
+
+        \bibitem{Rasmussen2023DuckDB}
+        M. Rasmussen et al., ``DuckDB: An embeddable analytical database,'' in \emph{Proc. ACM SIGMOD}, 2019, pp. 1--4.
+
+        \bibitem{Merkle1987}
+        R. C. Merkle, ``A digital signature based on a conventional encryption function,'' in \emph{Advances in Cryptology --- CRYPTO '87}, Springer, 1987, pp. 369--378.
+
+        \bibitem{Shannon1948}
+        C. E. Shannon, ``A mathematical theory of communication,'' \emph{Bell System Technical Journal}, vol. 27, pp. 379--423, 1948.
+    \end{thebibliography}
+\end{frame}
+
+\end{document}

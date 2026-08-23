@@ -1,0 +1,64 @@
+COMPLIANCE DETECTION RESULTS
+============================================================
+
+Event 1: SUSPICIOUS (score=40/100)
+  - HIPAA: PHI-related access (patient, medical, hipaa)
+  [TAG] HIPAA §164.312 Access Control
+
+Event 2: MALICIOUS (score=70/100)
+  - HIPAA: PHI-related access (patient, ehr, diagnosis)
+  - HIPAA: Bulk PHI data export detected
+  [TAG] HIPAA §164.312 Access Control
+  [TAG] HIPAA §164.308 Data Breach
+
+Event 3: SUSPICIOUS (score=30/100)
+  - HIPAA: PHI-related access (health_record)
+  [TAG] HIPAA §164.312 Access Control
+
+Event 4: MALICIOUS (score=80/100)
+  - HIPAA: PHI-related access (patient, diagnosis, prescription)
+  - HIPAA: Bulk PHI data export detected
+  [TAG] HIPAA §164.312 Access Control
+  [TAG] HIPAA §164.308 Data Breach
+
+Event 5: SUSPICIOUS (score=40/100)
+  - HIPAA: PHI-related access (healthcare)
+  [TAG] HIPAA §164.312 Access Control
+
+Event 6: MALICIOUS (score=70/100)
+  - HIPAA: PHI-related access (patient, dob, insurance)
+  - HIPAA: Bulk PHI data export detected
+  [TAG] HIPAA §164.312 Access Control
+  [TAG] HIPAA §164.308 Data Breach
+
+Event 7: SUSPICIOUS (score=40/100)
+  - HIPAA: PHI-related access (patient)
+  [TAG] HIPAA §164.312 Access Control
+
+Event 8: CLEAN (score=10/100)
+  - No threat indicators detected
+
+Event 9: SUSPICIOUS (score=20/100)
+  - HIPAA: PHI-related access (hipaa, phi)
+  [TAG] HIPAA §164.312 Access Control
+
+Event 10: CLEAN (score=10/100)
+  - No threat indicators detected
+
+Event 11: SUSPICIOUS (score=40/100)
+  - HIPAA: PHI-related access (healthcare)
+  [TAG] HIPAA §164.312 Access Control
+
+Event 12: MALICIOUS (score=80/100)
+  - Anti-forensic / log tampering activity
+  - HIPAA: PHI-related access (healthcare)
+  [TAG] T1070 Indicator Removal
+  [TAG] HIPAA §164.312 Access Control
+
+Event 13: SUSPICIOUS (score=30/100)
+  - HIPAA: PHI-related access (healthcare)
+  [TAG] HIPAA §164.312 Access Control
+
+============================================================
+Summary: {"clean": 2, "suspicious": 7, "malicious": 4, "total": 13}
+Query time: 47.12ms
